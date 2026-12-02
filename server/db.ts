@@ -5,6 +5,8 @@ export interface Db {
   /** Runs several statements with no parameters. */
   exec(sql: string): Promise<void>
   tx<T>(fn: (db: Db) => Promise<T>): Promise<T>
+  /** Opens connections up front, so the first visitor does not wait for them. */
+  warm(): Promise<void>
   close(): Promise<void>
 }
 
@@ -103,8 +105,8 @@ export function pgDb(url: string): Db {
     ssl: local ? undefined : { rejectUnauthorized: false },
     max: 8,
     connectionTimeoutMillis: 10_000,
-    // Opening a connection to a distant database costs several round trips, so keep them warm.
-    idleTimeoutMillis: 10 * 60_000,
+    // Opening a connection to a distant database can take over a second, so never close idle ones.
+    idleTimeoutMillis: 0,
     keepAlive: true,
   })
   pool.on('error', err => console.error('idle database connection failed:', err.message))
@@ -126,6 +128,10 @@ export function pgDb(url: string): Db {
         client.release(broken)
       }
     },
+    warm: async () => {
+      const clients = await Promise.allSettled(Array.from({ length: 5 }, () => pool.connect()))
+      for (const c of clients) if (c.status === 'fulfilled') c.value.release()
+    },
     close: () => pool.end(),
   })
   return wrap(pool)
@@ -140,6 +146,7 @@ export async function memoryDb(): Promise<Db> {
     query: async <T>(sql: string, params?: unknown[]) => (await c.query(sql, params)).rows as T[],
     exec: async sql => { await c.exec(sql) },
     tx: fn => lite.transaction(t => fn(wrap(t as unknown as Conn))) as Promise<any>,
+    warm: async () => {},
     close: () => lite.close(),
   })
   return wrap(lite)
