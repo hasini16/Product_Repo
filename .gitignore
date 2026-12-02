@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+# private application notes
+initialReq.txt
+test-results/
+playwright-report/
+*.log
