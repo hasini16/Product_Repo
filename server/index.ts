@@ -16,6 +16,7 @@ if (!inMemory && !url) {
 
 const db = inMemory ? await memoryDb() : pgDb(url!)
 await migrate(db)
+await db.warm()
 
 const app = createApp({
   db,
