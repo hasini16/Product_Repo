@@ -1,0 +1,19 @@
+# Render Blueprint: one free web service that serves both the API and the built client.
+services:
+  - type: web
+    name: rebound
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false # paste the Supabase connection string when Render asks
